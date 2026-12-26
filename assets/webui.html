@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOL 黑名单助手</title>
+<style>
+  :root{
+    --bg:#0a1220; --card:#101c30; --card2:#0d1728;
+    --line:#1f3049; --line2:#2b4467;
+    --txt:#e9eff8; --dim:#8ba0bd; --dim2:#5d738f;
+    --accent:#3f8cff; --red:#ff5f5f; --green:#3fd07f; --blue:#57b0ff; --gold:#e9b949;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 520px at 18% -12%, #13264a 0%, transparent 60%),
+      radial-gradient(900px 480px at 96% 4%, #10233f 0%, transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font:14px/1.62 "Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+    padding:18px 20px 34px; min-height:100vh;
+  }
+  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:13px}
+  .logo{
+    width:44px;height:44px;border-radius:13px;flex:none;
+    background:linear-gradient(140deg,#1d58ab,#0a2a63);
+    display:grid;place-items:center;font-size:20px;color:#fff;
+    box-shadow:0 6px 18px rgba(10,47,107,.55), inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  h1{font-size:20px;letter-spacing:.4px}
+  #sub{color:var(--dim);font-size:12px;margin-top:-1px}
+  .chips{display:flex;gap:9px;flex-wrap:wrap}
+  .chip{
+    display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:22px;padding:6px 14px;font-size:13px;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#5a6c8c;flex:none;transition:background .2s}
+  .chip.on .dot{background:var(--green);box-shadow:0 0 9px var(--green)}
+  .chip.off .dot{background:var(--red);box-shadow:0 0 9px var(--red)}
+  .chip .ph{color:var(--accent);font-weight:600}
+  #chip-phase.kind-pick{border-color:rgba(233,185,73,.55);box-shadow:0 0 0 1px rgba(233,185,73,.18)}
+  #chip-phase.kind-pick .ph{color:var(--gold);animation:blink 1.6s ease-in-out infinite}
+  #chip-phase.kind-game .ph{color:var(--green)}
+  #chip-phase.kind-eog .ph{color:var(--blue)}
+  .chipbtn{cursor:pointer;font-family:inherit;font-size:13px;color:var(--txt);background:linear-gradient(180deg,var(--card),var(--card2))}
+  .chipbtn:hover{border-color:var(--accent);filter:brightness(1.12)}
+  @keyframes flashcard{
+    0%,100%{box-shadow:0 8px 26px rgba(0,0,0,.28)}
+    50%{box-shadow:0 0 0 2px var(--accent),0 8px 26px rgba(0,0,0,.28)}
+  }
+  #hist-card.flash{animation:flashcard 1.1s ease 2}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.45}}
+  #demo-bar{
+    margin:13px 0 0;border-radius:13px;padding:10px 15px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+    background:linear-gradient(90deg,rgba(233,185,73,.13),rgba(63,140,255,.07));
+    border:1px dashed #4d6285;
+  }
+  #demo-bar.hidden{display:none}
+  #demo-bar b{color:var(--gold);font-size:13px;margin-right:6px}
+  main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:15px;margin-top:15px;align-items:start}
+  @media(max-width:1020px){main{grid-template-columns:1fr}}
+  .stack{display:flex;flex-direction:column;gap:15px}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:15px;padding:15px 17px;
+    box-shadow:0 8px 26px rgba(0,0,0,.28);
+  }
+  .card.appear{animation:fadeUp .26s ease both}
+  .card.hidden{display:none}
+  /* 标题行: 必须允许换行 + 标题本身不许被压。
+     否则窄栏(右栏 1fr 在 1200px 视口下只有 ~420px)时 flex 会去压每一项宽度,
+     中文标题就被压成竖排的"本地黑名/单"。 */
+  h2{font-size:15px;display:flex;align-items:center;gap:9px;margin-bottom:11px;font-weight:600;flex-wrap:wrap;row-gap:8px}
+  h2>span:first-child{white-space:nowrap;flex:0 0 auto}
+  h2 .badge{flex:0 0 auto}
+  h2 .extra{margin-left:auto;font-weight:400;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .close{background:none;border:0;color:var(--dim);font-size:18px;cursor:pointer;line-height:1;padding:0 4px}
+  .close:hover{color:#fff}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  /* ===== 选人队友检查 ===== */
+  #check-card{border-color:rgba(63,140,255,.35)}
+  #check-card.state-hit{border-color:rgba(255,95,95,.6);background:linear-gradient(180deg,#241017,#161016)}
+  #check-card.state-hit h2{color:var(--red)}
+  #check-card.state-safe{border-color:rgba(63,208,127,.45);background:linear-gradient(180deg,#0b1f16,#0a1612)}
+  #check-card.state-safe h2{color:var(--green)}
+  .checking{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin-bottom:9px}
+  .checking.hidden{display:none}
+  .dots{display:inline-flex;gap:4px}
+  .dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.35;animation:bounce 1s infinite}
+  .dots i:nth-child(2){animation-delay:.15s}
+  .dots i:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-3px);opacity:1}}
+  ul.mates{list-style:none;display:flex;flex-direction:column;gap:7px}
+  ul.mates li{
+    display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:10px;
+    background:rgba(255,255,255,.028);border:1px solid var(--line);
+    animation:fadeUp .22s ease both;
+  }
+  ul.mates li.skeleton{
+    height:38px;border-color:transparent;
+    background:linear-gradient(90deg,rgba(255,255,255,.03) 25%,rgba(255,255,255,.075) 37%,rgba(255,255,255,.03) 63%);
+    background-size:400% 100%;animation:shimmer 1.25s infinite;
+  }
+  @keyframes shimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+  .pos{flex:none;width:34px;text-align:center;font-size:11px;color:var(--dim);border:1px solid var(--line2);border-radius:7px;padding:1px 0}
+  .mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  li.hit{background:rgba(255,95,95,.1);border-color:rgba(255,95,95,.4)}
+  li.hit .mname{color:#ffd3d3}
+  li.unknown .mname{color:var(--dim);font-weight:400}
+  .mnote{flex:none;font-size:11px;color:var(--red);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media(prefers-reduced-motion:reduce){
+    .card.appear,ul.mates li,.toast,.overlay{animation:none}
+    .dots i{animation:none;opacity:.8}
+    ul.mates li.skeleton{animation:none}
+  }
+  .badge{font-size:11px;padding:2px 9px;border-radius:10px;background:#1a2c4a;color:var(--dim);border:1px solid var(--line2);white-space:nowrap}
+  .badge.red{background:rgba(255,95,95,.14);color:var(--red);border-color:rgba(255,95,95,.4)}
+  .badge.green{background:rgba(63,208,127,.13);color:var(--green);border-color:rgba(63,208,127,.36)}
+  .badge.gold{background:rgba(233,185,73,.13);color:var(--gold);border-color:rgba(233,185,73,.32)}
+  .badge.count{background:rgba(255,95,95,.16);color:#ff8c8c;font-weight:600}
+  #check-summary{margin-top:10px;font-size:12px;color:var(--dim)}
+  /* ===== 结算获取状态 ===== */
+  .eogstate{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--dim);
+    margin-bottom:10px;padding:7px 11px;border-radius:9px;
+    background:rgba(63,140,255,.08);border:1px solid rgba(63,140,255,.28)}
+  .eogstate.hidden{display:none}
+  .eogstate.warn{background:rgba(233,185,73,.1);border-color:rgba(233,185,73,.35);color:var(--gold)}
+  .eogstate.fail{background:rgba(255,95,95,.1);border-color:rgba(255,95,95,.35);color:var(--red)}
+  .eogstate .dots i{background:currentColor}
+  /* ===== 对局历史 ===== */
+  ul.histlist{list-style:none;display:flex;flex-direction:column;gap:8px}
+  ul.histlist li{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(255,255,255,.02)}
+  .hist-head{display:flex;align-items:center;gap:9px;padding:8px 11px;cursor:pointer;user-select:none}
+  .hist-head:hover{background:rgba(63,140,255,.06)}
+  .hist-head .when{color:var(--dim);font-size:12px;min-width:96px}
+  .hist-head .mode{font-size:12px;color:#b9c8dd}
+  .hist-head .arrow{margin-left:auto;color:var(--dim);font-size:12px;transition:transform .18s}
+  .hist-head.open .arrow{transform:rotate(90deg)}
+  .hist-body{padding:2px 11px 10px;border-top:1px solid rgba(31,48,73,.7)}
+  .hist-body table{font-size:12.5px}
+  .meet{font-size:11px;padding:1px 7px;border-radius:9px;background:rgba(233,185,73,.14);color:var(--gold);margin-left:7px;white-space:nowrap}
+  .histempty{color:var(--dim);text-align:center;padding:22px 10px;font-size:13px}
+  /* ===== 表格 ===== */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--dim);font-weight:500;text-align:left;padding:6px 9px;border-bottom:1px solid var(--line2);white-space:nowrap;position:sticky;top:0;background:var(--card);z-index:1}
+  td{padding:7px 9px;border-bottom:1px solid rgba(31,48,73,.7);vertical-align:middle}
+  tbody tr:hover td{background:rgba(63,140,255,.055)}
+  .scroll{max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:11px}
+  .scroll::-webkit-scrollbar{width:9px;height:9px}
+  .scroll::-webkit-scrollbar-thumb{background:#294666;border-radius:5px}
+  .scroll::-webkit-scrollbar-track{background:transparent}
+  .mine{color:var(--blue);font-weight:600}
+  .tag{font-size:11px;padding:1px 8px;border-radius:9px;background:#1c2f4f;color:#b9c8dd;white-space:nowrap}
+  .tag.mine{background:rgba(87,176,255,.14);color:var(--blue)}
+  .muted{color:var(--dim2)}
+  /* ===== 按钮 ===== */
+  button.btn{
+    background:linear-gradient(180deg,#2456a8,#1a3f7d);color:#fff;border:1px solid #2e5fa8;
+    border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer;transition:filter .15s,transform .05s;
+    white-space:nowrap;          /* 否则窄栏时按钮文字会被压折行("＋ 手动添/加") */
+  }
+  button.btn:hover{filter:brightness(1.16)}
+  button.btn:active{transform:translateY(1px)}
+  button.btn.danger{background:linear-gradient(180deg,#b3363a,#7e2226);border-color:#a04040}
+  button.btn.mini{padding:2px 9px;font-size:11px}
+  button.btn.ghost{background:#182742;color:var(--dim);border-color:var(--line2)}
+  button.btn.ghost:hover{color:#fff}
+  button.btn.active{background:linear-gradient(180deg,#2c6fd0,#1d4f9e);color:#fff}
+  button.btn:disabled{opacity:.45;cursor:default;filter:none}
+  .sortbtn{display:flex;gap:6px}
+  /* ===== 提示条 ===== */
+  #toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:9px;z-index:99}
+  .toast{
+    background:#14203a;color:#fff;border:1px solid var(--line2);border-left:3px solid var(--accent);
+    padding:10px 15px;border-radius:11px;min-width:230px;max-width:350px;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:13px;animation:slideIn .22s ease both;
+  }
+  .toast.warn{border-left-color:var(--red)}
+  .toast.ok{border-left-color:var(--green)}
+  @keyframes slideIn{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+  /* 可伸缩: 窄栏时先缩搜索框(留 min-width), 而不是把整行压变形 */
+  .search{background:#0c1729;border:1px solid var(--line2);color:var(--txt);border-radius:9px;padding:5px 11px;font-size:12px;flex:0 1 158px;min-width:104px}
+  .search:focus{outline:1px solid var(--accent)}
+  .empty{color:var(--dim);text-align:center;padding:30px 10px;font-size:13px;line-height:1.7}
+  /* ===== 弹层 ===== */
+  .overlay{position:fixed;inset:0;background:rgba(3,6,12,.62);display:flex;align-items:center;justify-content:center;z-index:200;animation:fadeUp .15s ease both}
+  .rmodal{background:linear-gradient(180deg,#142036,#111a2c);border:1px solid var(--line2);border-radius:15px;padding:19px;width:360px;box-shadow:0 20px 64px rgba(0,0,0,.6)}
+  .rmodal h3{font-size:15px}
+  .rmodal .sub{color:var(--dim);font-size:12px;margin:3px 0 2px}
+  .rmodal .chips{display:flex;flex-wrap:wrap;gap:8px;margin:13px 0}
+  .rmodal .chips .btn{font-size:13px;padding:6px 13px}
+  .rmodal .row{display:flex;gap:8px}
+  .rmodal input{flex:1;min-width:0;background:#0c1729;border:1px solid var(--line2);color:var(--txt);border-radius:9px;padding:5px 11px;font-size:13px}
+  .rmodal input:focus{outline:1px solid var(--accent)}
+  .rmodal.wide{width:560px;max-width:calc(100vw - 40px)}
+  .rmodal textarea{width:100%;min-height:140px;resize:vertical;background:#0c1729;
+    border:1px solid var(--line2);color:var(--txt);border-radius:9px;padding:9px 11px;
+    font-size:13px;font-family:inherit;line-height:1.55;transition:border-color .15s}
+  .rmodal textarea:focus{outline:1px solid var(--accent)}
+  .rmodal .count{color:var(--dim);font-size:12px;margin-top:7px}
+  .rmodal .count b{color:var(--accent)}
+  .rmodal .hint{color:var(--dim2);font-size:11.5px;margin-top:9px;line-height:1.6}
+  .rmodal .filerow{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:wrap}
+  .rmodal textarea.dragging{border-color:var(--accent);background:#0f1e35;
+    box-shadow:inset 0 0 0 1px var(--accent)}
+  /* ===== 设置面板 ===== */
+  .rmodal .kv{display:flex;gap:9px;align-items:center;margin:8px 0;font-size:12.5px}
+  .rmodal .kv .k{flex:none;width:64px;color:var(--dim);text-align:right}
+  .rmodal .kv .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    background:#0c1729;border:1px solid var(--line2);border-radius:8px;padding:5px 10px;
+    font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:11.5px;color:#c2d4ea}
+  .rmodal .sec{margin-top:15px;padding-top:13px;border-top:1px solid var(--line2)}
+  .rmodal .sec h4{font-size:12px;color:var(--dim);font-weight:600;margin-bottom:7px;letter-spacing:.3px}
+  .rmodal .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--dim);
+    margin-top:10px;cursor:pointer;user-select:none;line-height:1.5}
+  .rmodal .chk input{flex:none;width:auto;accent-color:var(--accent)}
+  .rmodal .btnrow{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .rmodal .pill{font-size:11px;padding:1px 8px;border-radius:9px;border:1px solid var(--line2);
+    color:var(--dim);background:#16233a}
+  .rmodal .pill.on{color:var(--green);border-color:rgba(63,208,127,.36);background:rgba(63,208,127,.1)}
+  .rmodal .kv .btn{padding:4px 10px;font-size:11.5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">⛔</div>
+    <div>
+      <h1>LOL 黑名单助手</h1>
+      <div id="sub">本地 LCU 只读 · 选人检测 · 结算一键拉黑 <span id="page-ver" class="muted" style="font-size:11px"></span></div>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chip-client"><i class="dot"></i><span id="client-txt">客户端: 检测中</span></span>
+    <span class="chip" id="chip-phase"><span id="phase-txt">阶段: —</span></span>
+    <span class="chip"><span>我: <b id="me-txt" class="ph">—</b></span></span>
+    <button class="chip chipbtn" id="goto-history" title="跳到「对局历史」">
+      <span>📜 对局历史</span><span class="badge" id="hist-count-mini">0</span>
+    </button>
+    <button class="chip chipbtn" id="open-settings" title="设置：数据目录 / 文件位置">
+      <span>⚙ 设置</span>
+    </button>
+  </div>
+</header>
+
+<div id="demo-bar" class="hidden">
+  <b>◆ 演示模式</b>
+  <button class="btn" data-phase="ChampSelect">1·进入选人</button>
+  <button class="btn" data-phase="InProgress">2·对局开始</button>
+  <button class="btn" data-phase="EndOfGame">3·比赛结束</button>
+  <button class="btn ghost" data-phase="None">回大厅</button>
+  <span style="color:var(--dim);font-size:12px">提示: 第 1 次选人会命中 2 个预置黑名单; 结算时拉黑“远古喷子”, 再次选人可见新增并计数</span>
+</div>
+
+<main>
+  <div class="stack">
+    <section class="card hidden" id="check-card">
+      <h2><span>本局队友检查</span><span id="check-badge" class="badge">等待</span>
+        <button class="close" data-close="check-card" title="收起">×</button></h2>
+      <div class="checking hidden" id="check-steps">
+        <span class="dots"><i></i><i></i><i></i></span><span id="check-step-text">正在读取队友名单…</span>
+      </div>
+      <ul class="mates" id="mate-list"></ul>
+      <p id="check-summary"></p>
+    </section>
+
+    <section class="card hidden" id="eog-card">
+      <h2><span>本局结算 · 一键拉黑</span>
+        <span class="extra"><span id="eog-result" class="badge">结果未知</span><span id="eog-hint" class="muted"></span></span>
+      </h2>
+      <div class="eogstate hidden" id="eog-status">
+        <span class="dots"><i></i><i></i><i></i></span><span id="eog-status-text"></span>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>阵营</th><th>玩家</th><th>英雄</th><th>战绩</th><th>状态</th><th style="text-align:right">操作</th></tr></thead>
+        <tbody id="eog-body"></tbody>
+      </table></div>
+      <p class="muted" style="font-size:12px;margin-top:9px">点“拉黑”选择原因(预设或自定义); 已拉黑的可改备注。本工具不代操作。</p>
+    </section>
+
+    <section class="card" id="hist-card">
+      <h2><span>对局历史</span><span id="hist-count" class="badge">0</span>
+        <span class="extra">
+          <input class="search" id="hist-search" type="text" placeholder="搜索玩家 / 找人…">
+          <button class="btn mini" id="hist-backfill" title="把程序没在运行时打的局，从客户端本地历史补进来">补全历史</button>
+          <button class="btn mini ghost" id="hist-refresh">刷新</button>
+          <button class="btn mini danger" id="hist-clear">清空</button>
+        </span>
+      </h2>
+      <ul class="histlist" id="hist-list"></ul>
+      <p class="muted" style="font-size:12px;margin-top:9px">
+        结算时自动留存最近 200 局 · 点一局展开 10 人名单, 可直接拉黑; “相遇 ×N”表示该玩家在历史里出现的局数。<br>
+        程序没开时打的局不会自己出现 —— 点「补全历史」从客户端本地记录里补进来（可回溯范围取决于客户端缓存）。
+      </p>
+    </section>
+  </div>
+
+  <section class="card" id="bl-card">
+    <h2><span>本地黑名单</span><span id="bl-count" class="badge">0</span>
+      <span class="extra">
+        <span class="sortbtn">
+          <button class="btn mini ghost active" id="sort-time">最近</button>
+          <button class="btn mini ghost" id="sort-hits">命中</button>
+        </span>
+        <button class="btn mini" id="bl-add" title="手动输入 ID 批量拉黑">＋ 手动添加</button>
+        <input class="search" id="bl-search" type="text" placeholder="搜索玩家 / 备注…">
+      </span>
+    </h2>
+    <div class="scroll"><table>
+      <thead><tr><th>玩家</th><th>备注</th><th>命中</th><th>最近命中</th><th style="text-align:right">操作</th></tr></thead>
+      <tbody id="bl-body"></tbody>
+    </table></div>
+    <p class="muted" style="font-size:12px;margin-top:9px" id="bl-path-line">数据存本机 data/blacklist.json · 双击条目可改备注</p>
+  </section>
+</main>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const PRESET_REASONS = ["挂机", "孤儿出装", "开送", "低能", "不点浪费时间"];
+const api = {
+  get:  p => fetch(p).then(r => {
+          if(!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        }).catch(err => { toast("读取失败: " + p + " (" + err.message + ")", "warn"); throw err; }),
+  // 注意: 必须"先合并 method/headers, 再把对象 body 序列化"。
+  // 早期写法用 Object.assign 先序列化再合并, 导致 opt.body 覆盖掉字符串 body,
+  // 实际发出 "[object Object]" → 后端 422。
+  send: (p, opt) => {
+    const init = Object.assign({method: "POST", headers: {"Content-Type": "application/json"}},
+                               opt || {});
+    if(init.body !== undefined && init.body !== null && typeof init.body !== "string"){
+      init.body = JSON.stringify(init.body);
+    }
+    return fetch(p, init).then(async r => {
+      if(!r.ok){
+        // 带出后端的 detail(如"目录不可写"), 否则用户只看到 400 不知道原因
+        let detail = "";
+        try {
+          const j = await r.json();
+          detail = (j && (j.detail || j.message)) || "";
+          if(detail && typeof detail === "object") detail = JSON.stringify(detail);
+        } catch(_){ /* 非 JSON 错误体, 忽略 */ }
+        throw new Error("HTTP " + r.status + (detail ? " · " + detail : ""));
+      }
+      return r.json().catch(()=>({}));
+    }).catch(err => {
+      const nm = (opt && opt.body && typeof opt.body === "object" && opt.body.name)
+                 ? opt.body.name + " · " : "";
+      toast("操作失败: " + nm + err.message, "warn");
+      throw err;
+    });
+  },
+};
+const PHASE_ZH = {"None":"空闲","Lobby":"大厅","Matchmaking":"匹配中","ReadyCheck":"准备确认",
+  "ChampSelect":"选人中","GameStart":"进入游戏","InProgress":"对局中","Reconnect":"重连中",
+  "WaitingForStats":"结算中","PreEndOfGame":"结算中","EndOfGame":"结算","FailedToLaunch":"启动失败"};
+
+let me = "我";
+let sortBy = "time";
+
+function toast(text, kind){
+  const el = document.createElement("div");
+  el.className = "toast " + (kind||"");
+  el.textContent = text;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4600);
+}
+function relTime(iso){
+  if(!iso) return "—";
+  const t = new Date(String(iso).replace(" ", "T")).getTime();
+  if(isNaN(t)) return String(iso).slice(0,16);
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if(s < 60) return "刚刚";
+  if(s < 3600) return Math.floor(s/60) + " 分钟前";
+  if(s < 86400) return Math.floor(s/3600) + " 小时前";
+  if(s < 86400*30) return Math.floor(s/86400) + " 天前";
+  return String(iso).slice(0,10);
+}
+
+/* ---------------- 顶栏状态 ---------------- */
+function renderState(s){
+  const c = $("#chip-client");
+  c.classList.toggle("on", !!s.connected);
+  c.classList.toggle("off", !s.connected);
+  $("#client-txt").textContent = s.connected ? "客户端: 已连接" : "客户端: 未连接";
+  const ph = s.phase || "None";
+  const chip = $("#chip-phase");
+  chip.classList.remove("kind-pick","kind-game","kind-eog");
+  if(ph === "ChampSelect") chip.classList.add("kind-pick");
+  else if(ph === "InProgress") chip.classList.add("kind-game");
+  else if(ph === "EndOfGame" || ph === "WaitingForStats" || ph === "PreEndOfGame") chip.classList.add("kind-eog");
+  $("#phase-txt").innerHTML = "阶段: <span class='ph'>" + (PHASE_ZH[ph] || ph) + "</span>";
+  me = s.me || me;
+  $("#me-txt").textContent = me;
+  if(s.version) $("#page-ver").textContent = "页面版本 " + s.version;
+  if(ph !== "ChampSelect") hideCheck();
+}
+function fetchState(){ api.get("/api/state").then(renderState).catch(()=>{}); }
+function hideCheck(){
+  $("#check-card").classList.add("hidden");
+  $("#check-steps").classList.add("hidden");
+  $("#mate-list").innerHTML = "";
+  $("#check-summary").textContent = "";
+}
+function showCheckCard(){
+  const card = $("#check-card");
+  card.classList.remove("hidden");
+  card.classList.add("appear");
+}
+
+/* ---------------- 选人检查面板 ---------------- */
+const SKELETON = '<li class="skeleton"></li>'.repeat(4);
+
+function renderChecking(p){
+  showCheckCard();
+  const badge = $("#check-badge");
+  badge.className = "badge"; badge.textContent = "检查中";
+  $("#check-steps").classList.remove("hidden");
+  $("#check-step-text").textContent = p.step || "正在读取队友名单…";
+  if(!$("#mate-list").children.length) $("#mate-list").innerHTML = SKELETON;
+  $("#check-summary").textContent = "";
+}
+
+function mateRow(m, i){
+  const li = document.createElement("li");
+  li.style.animationDelay = (i * 55) + "ms";
+  const pos = document.createElement("span");
+  pos.className = "pos"; pos.textContent = m.position || "—";
+  const nm = document.createElement("span");
+  nm.className = "mname"; nm.textContent = m.name || "未知玩家";
+  li.appendChild(pos); li.appendChild(nm);
+  if(m.state === "hit"){
+    li.classList.add("hit");
+    const tag = document.createElement("span");
+    tag.className = "badge count"; tag.textContent = "黑名单 ×" + (m.hit_count || 0);
+    li.appendChild(tag);
+    if(m.notes){
+      const nt = document.createElement("span");
+      nt.className = "mnote"; nt.textContent = m.notes; nt.title = m.notes;
+      li.appendChild(nt);
+    }
+  }else if(m.state === "unknown"){
+    li.classList.add("unknown");
+    const tag = document.createElement("span");
+    tag.className = "badge"; tag.textContent = "信息不足";
+    li.appendChild(tag);
+  }else{
+    const tag = document.createElement("span");
+    tag.className = "badge green"; tag.textContent = "安全";
+    li.appendChild(tag);
+  }
+  return li;
+}
+
+function renderMates(p){
+  showCheckCard();
+  const mates = p.teammates || [];
+  const hits = p.hits || [];
+  const list = $("#mate-list");
+  list.innerHTML = "";
+  if(mates.length){
+    mates.forEach((m, i) => list.appendChild(mateRow(m, i)));
+  }else{
+    list.innerHTML = '<li class="unknown"><span class="mname">本局没有其他队友</span></li>';
+  }
+  $("#check-steps").classList.add("hidden");
+  const card = $("#check-card");
+  const badge = $("#check-badge");
+  card.classList.remove("state-hit","state-safe");
+  if(hits.length){
+    card.classList.add("state-hit");
+    badge.className = "badge red"; badge.textContent = "命中 " + hits.length + " 人";
+    toast((p.me||me) + "，本局有黑名单队友！", "warn");
+  }else{
+    card.classList.add("state-safe");
+    badge.className = "badge green"; badge.textContent = "全部通过";
+    toast("本局队友均不在黑名单", "ok");
+  }
+  const unknown = mates.filter(m => m.state === "unknown").length;
+  let sum = "已检查 " + (p.checked||0) + "/" + (p.total||0) + " 名队友";
+  if(hits.length) sum += " · 命中 " + hits.length + " 人";
+  if(unknown) sum += " · " + unknown + " 人因隐藏设置未能获取信息";
+  $("#check-summary").textContent = sum;
+  refreshBlacklist();
+}
+
+/* ---------------- 结算获取状态 ---------------- */
+function showEogCardOnly(){
+  const card = $("#eog-card");
+  if(card.classList.contains("hidden")){
+    card.classList.remove("hidden"); card.classList.add("appear");
+  }
+}
+function renderEogStatus(p){
+  showEogCardOnly();
+  const box = $("#eog-status"), txt = $("#eog-status-text");
+  const dots = box.querySelector(".dots");
+  box.classList.remove("hidden","warn","fail");
+  if(p.state === "fetching"){
+    dots.style.display = "";
+    txt.textContent = p.message || "正在获取结算数据…";
+  }else if(p.state === "fallback"){
+    dots.style.display = "none";
+    box.classList.add("warn");
+    txt.textContent = p.message || "已降级获取结算数据";
+  }else{
+    dots.style.display = "none";
+    box.classList.add("fail");
+    txt.textContent = p.message || "结算数据获取失败";
+  }
+}
+
+/* ---------------- 结算一键拉黑 ---------------- */
+function commitBlacklist(p, note){
+  return api.send("/api/blacklist", {body:{name:p.name, puuid:p.puuid||null,
+      summoner_id:p.summoner_id||null, notes:note||""}})
+    .then(row => {
+      p.blacklisted = true; p.blacklist_id = row.id; p.notes = row.notes || "";
+      toast("已加入黑名单: " + p.name, "ok");
+      refreshBlacklist();   // 立即刷新右侧黑名单(不依赖 SSE, 断流时也能看到)
+      refetchEog();
+      fetchHistory();
+    });
+}
+function reasonModal(player, onPick){
+  const ov = document.createElement("div"); ov.className = "overlay";
+  const card = document.createElement("div"); card.className = "rmodal";
+  const h3 = document.createElement("h3"); h3.textContent = "拉黑 " + (player.name||"?");
+  const sub = document.createElement("div"); sub.className = "sub"; sub.textContent = "选择原因(可后续改备注)";
+  const chips = document.createElement("div"); chips.className = "chips";
+  const close = () => ov.remove();
+  PRESET_REASONS.forEach(r => {
+    const b = document.createElement("button"); b.className = "btn"; b.textContent = r;
+    b.onclick = () => { close(); onPick(r); };
+    chips.appendChild(b);
+  });
+  const row = document.createElement("div"); row.className = "row";
+  const inp = document.createElement("input"); inp.placeholder = "或输入自定义原因(回车确认)…"; inp.maxLength = 60;
+  const ok = document.createElement("button"); ok.className = "btn"; ok.textContent = "确定";
+  const cancel = document.createElement("button"); cancel.className = "btn ghost"; cancel.textContent = "取消";
+  const submit = () => { const v = inp.value.trim(); close(); onPick(v || ""); };
+  ok.onclick = submit; cancel.onclick = close;
+  inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); submit(); } });
+  row.append(inp, ok, cancel);
+  card.append(h3, sub, chips, row);
+  ov.appendChild(card); document.body.appendChild(ov); inp.focus();
+}
+function eogAction(p){
+  if(p.is_me) return;
+  if(p.blacklisted){
+    const note = prompt("修改备注(可留空):", p.notes || "");
+    if(note === null) return;
+    return api.send("/api/blacklist/" + p.blacklist_id, {method:"PATCH", body:{notes:note}})
+      .then(() => { p.notes = note; toast("备注已更新: " + p.name, "ok");
+                    refreshBlacklist(); refetchEog(); fetchHistory(); });
+  }
+  reasonModal(p, note => commitBlacklist(p, note));
+}
+function renderEog(payload){
+  const players = payload.players || [];
+  // 轮询(REST)会带 status/message: 同步到状态条, 保证 SSE 断流时也有反馈
+  if(payload.status === "fetching") renderEogStatus({state:"fetching", message:payload.message});
+  else if(payload.status === "fallback") renderEogStatus({state:"fallback", message:payload.message});
+  else if(payload.status === "failed") renderEogStatus({state:"failed", message:payload.message});
+  const body = $("#eog-body");
+  body.innerHTML = "";
+  if(!players.length) return;
+  const card = $("#eog-card");
+  card.classList.remove("hidden"); card.classList.add("appear");
+  // 成功拿到名单: 清掉"获取中"; 降级/失败提示保留(信息有用)
+  const stateBox = $("#eog-status");
+  if(!stateBox.classList.contains("warn") && !stateBox.classList.contains("fail")){
+    stateBox.classList.add("hidden");
+  }
+  const win = payload.my_win;
+  const res = $("#eog-result");
+  res.textContent = win === true ? "本局胜利" : (win === false ? "本局失败" : "结果未知");
+  res.className = "badge " + (win === true ? "gold" : "");
+  $("#eog-hint").textContent = "对战 " + players.length + " 人 · 点行尾按钮拉黑";
+  players.forEach(p => {
+    const tr = document.createElement("tr");
+    const tdSide = document.createElement("td");
+    const side = document.createElement("span");
+    side.textContent = p.is_me_team ? "我方" : "敌方";
+    side.className = "tag " + (p.is_me_team ? "mine" : "");
+    tdSide.appendChild(side);
+    const tdName = document.createElement("td");
+    tdName.textContent = p.is_me ? p.name + "（我）" : p.name;
+    if(p.is_me) tdName.className = "mine";
+    const tdChamp = document.createElement("td"); tdChamp.textContent = p.champion || "-";
+    const tdKda = document.createElement("td"); tdKda.textContent = p.kda || "-";
+    const tdSt = document.createElement("td");
+    const st = document.createElement("span");
+    if(p.blacklisted){ st.textContent = "✓ 已拉黑"; st.className = "badge red"; }
+    else if(p.is_me){ st.textContent = "自己"; st.className = "badge"; }
+    else { st.textContent = "未拉黑"; st.className = "badge"; }
+    tdSt.appendChild(st);
+    const tdOp = document.createElement("td"); tdOp.style.textAlign = "right";
+    if(!p.is_me){
+      const btn = document.createElement("button");
+      btn.className = "btn mini " + (p.blacklisted ? "ghost" : "");
+      btn.textContent = p.blacklisted ? "改备注" : "拉黑";
+      btn.onclick = () => eogAction(p);
+      tdOp.appendChild(btn);
+    }
+    tr.append(tdSide, tdName, tdChamp, tdKda, tdSt, tdOp);
+    body.appendChild(tr);
+  });
+}
+function refetchEog(){ api.get("/api/last-eog").then(renderEog).catch(()=>{}); }
+
+/* ---------------- 对局历史 ---------------- */
+const MODE_ZH = {"CLASSIC": "经典", "ARAM": "极地大乱斗", "PRACTICETOOL": "训练", "CUSTOM": "自定义"};
+
+function modeText(m){ return m ? (MODE_ZH[m] || m) : "未知模式"; }
+
+function histPlayerRow(p){
+  const tr = document.createElement("tr");
+  const tdSide = document.createElement("td");
+  const side = document.createElement("span");
+  side.textContent = p.is_me ? "我" : (p.is_me_team ? "我方" : "敌方");
+  side.className = "tag " + (p.is_me_team ? "mine" : "");
+  tdSide.appendChild(side);
+  const tdName = document.createElement("td");
+  tdName.textContent = p.name || "?";
+  if(p.is_me) tdName.className = "mine";
+  if((p.meet || 1) > 1){
+    const m = document.createElement("span");
+    m.className = "meet"; m.textContent = "相遇 ×" + p.meet;
+    tdName.appendChild(m);
+  }
+  const tdChamp = document.createElement("td"); tdChamp.textContent = p.champion || "-";
+  const tdKda = document.createElement("td"); tdKda.textContent = p.kda || "-";
+  const tdSt = document.createElement("td");
+  const st = document.createElement("span");
+  if(p.blacklisted){ st.textContent = "✓ 已拉黑"; st.className = "badge red"; }
+  else if(p.is_me){ st.textContent = "自己"; st.className = "badge"; }
+  else { st.textContent = "未拉黑"; st.className = "badge"; }
+  tdSt.appendChild(st);
+  const tdOp = document.createElement("td"); tdOp.style.textAlign = "right";
+  if(!p.is_me){
+    const btn = document.createElement("button");
+    btn.className = "btn mini " + (p.blacklisted ? "ghost" : "");
+    btn.textContent = p.blacklisted ? "改备注" : "拉黑";
+    btn.onclick = ev => { ev.stopPropagation(); histAction(p); };
+    tdOp.appendChild(btn);
+  }
+  tr.append(tdSide, tdName, tdChamp, tdKda, tdSt, tdOp);
+  return tr;
+}
+
+function histAction(p){
+  const after = () => { refreshBlacklist(); fetchHistory(); };
+  if(p.blacklisted){
+    const note = prompt("修改备注(可留空):", p.notes || "");
+    if(note === null) return;
+    api.send("/api/blacklist/" + p.blacklist_id, {method:"PATCH", body:{notes:note}})
+      .then(() => { p.notes = note; toast("备注已更新: " + p.name, "ok"); after(); });
+    return;
+  }
+  reasonModal(p, note => api.send("/api/blacklist", {body:{name:p.name, puuid:p.puuid||null,
+      summoner_id:p.summoner_id||null, notes:note||""}})
+    .then(row => {
+      p.blacklisted = true; p.blacklist_id = row.id; p.notes = row.notes || "";
+      toast("已加入黑名单: " + p.name, "ok");
+      after();
+    }));
+}
+
+function renderHistory(data){
+  const games = data.games || [];
+  const n = data.count === undefined ? games.length : data.count;
+  $("#hist-count").textContent = n;
+  $("#hist-count-mini").textContent = n;
+  const ul = $("#hist-list");
+  ul.innerHTML = "";
+  if(!games.length){
+    const li = document.createElement("li");
+    li.className = "histempty";
+    li.textContent = $("#hist-search").value.trim()
+      ? "历史记录里没有找到这个玩家"
+      : "还没有对局记录 —— 打完一局会自动留存, 之后就能回溯并拉黑。";
+    ul.appendChild(li);
+    return;
+  }
+  games.forEach(g => {
+    const li = document.createElement("li");
+    const head = document.createElement("div"); head.className = "hist-head";
+    const when = document.createElement("span"); when.className = "when"; when.textContent = relTime(g.ts);
+    const mode = document.createElement("span"); mode.className = "mode"; mode.textContent = modeText(g.mode);
+    const win = document.createElement("span");
+    win.className = "badge " + (g.my_win === true ? "gold" : "");
+    win.textContent = g.my_win === true ? "胜" : (g.my_win === false ? "负" : "—");
+    const cnt = document.createElement("span"); cnt.className = "badge";
+    cnt.textContent = (g.players || []).length + " 人";
+    head.append(when, mode, win, cnt);
+    const bad = (g.players || []).filter(p => p.blacklisted).length;
+    if(bad){
+      const b = document.createElement("span");
+      b.className = "badge red"; b.textContent = "含黑名单 " + bad;
+      head.appendChild(b);
+    }
+    if(g.source && g.source !== "eog"){
+      const src = document.createElement("span");
+      src.className = "badge"; src.textContent = "兜底数据";
+      head.appendChild(src);
+    }
+    const arrow = document.createElement("span"); arrow.className = "arrow"; arrow.textContent = "▸";
+    head.appendChild(arrow);
+
+    const body = document.createElement("div");
+    body.className = "hist-body"; body.hidden = true;
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    thead.innerHTML = "<tr><th>阵营</th><th>玩家</th><th>英雄</th><th>战绩</th><th>状态</th>"
+                    + "<th style='text-align:right'>操作</th></tr>";
+    const tbody = document.createElement("tbody");
+    (g.players || []).forEach(p => tbody.appendChild(histPlayerRow(p)));
+    table.append(thead, tbody);
+    body.appendChild(table);
+    head.onclick = () => {
+      const willOpen = body.hidden;
+      body.hidden = !willOpen;
+      head.classList.toggle("open", willOpen);
+    };
+    li.append(head, body);
+    ul.appendChild(li);
+  });
+}
+
+function fetchHistory(){
+  const q = encodeURIComponent($("#hist-search").value.trim());
+  return api.get("/api/history?limit=200" + (q ? "&q=" + q : ""))
+    .then(renderHistory).catch(()=>{});
+}
+
+/* ---------------- 手动批量添加 ---------------- */
+const BULK_LINE = /[\n\r]+/;
+const BULK_INLINE = /[,，;；、\t]+/;
+const BULK_SEQ = /^\s*\d{1,3}\s*[.、)）:：]\s*/;
+
+// 与后端 parse_bulk_ids 保持一致: 先按行去序号, 再行内拆分
+function bulkCount(text){
+  const set = new Set();
+  String(text || "").split(BULK_LINE).forEach(line => {
+    String(line).trim().replace(BULK_SEQ, "").split(BULK_INLINE).forEach(s => {
+      const v = s.trim().replace(/^["']+|["']+$/g, "");
+      if(v) set.add(v.toLowerCase());
+    });
+  });
+  return set.size;
+}
+
+// TXT 可能是 UTF-8, 也可能是记事本默认的 ANSI/GBK → 自动识别(出现替换字符则改按 GBK 解)
+async function readTextFile(file){
+  const buf = await file.arrayBuffer();
+  let text = new TextDecoder("utf-8").decode(buf);
+  if(text.includes("\uFFFD")){
+    try { text = new TextDecoder("gb18030").decode(buf); } catch(e){ /* 保持 utf-8 结果 */ }
+  }
+  return text.replace(/^\uFEFF/, "");
+}
+
+function addModal(){
+  const ov = document.createElement("div"); ov.className = "overlay";
+  const card = document.createElement("div"); card.className = "rmodal wide";
+  const h3 = document.createElement("h3"); h3.textContent = "手动拉黑（支持批量 / TXT 文件）";
+  const sub = document.createElement("div"); sub.className = "sub";
+  sub.textContent = "每行一个，也可用逗号 / 分号分隔；支持 名字、名字#TAG、puuid、数字ID";
+  const ta = document.createElement("textarea");
+  ta.placeholder = "张三\n李四#1234\nf3c15f0d-7592-57c2-90d8-4e4c5a36a3c0\n15915932072\n\n（也可直接把 .txt 文件拖到这里，或点下面「选择 TXT 文件」）";
+
+  // 文件选择(可多选) + 拖拽
+  const fileInput = document.createElement("input");
+  fileInput.type = "file"; fileInput.accept = ".txt,text/plain"; fileInput.multiple = true;
+  fileInput.style.display = "none";
+  const fileRow = document.createElement("div"); fileRow.className = "filerow";
+  const fileBtn = document.createElement("button");
+  fileBtn.className = "btn mini ghost"; fileBtn.textContent = "📄 选择 TXT 文件";
+  fileBtn.onclick = () => fileInput.click();
+  const fileTip = document.createElement("span"); fileTip.className = "muted";
+  fileTip.style.fontSize = "11.5px";
+  fileTip.textContent = "支持多选 / 拖拽；自动识别 UTF-8 与 GBK 编码";
+  fileRow.append(fileBtn, fileTip);
+
+  const cnt = document.createElement("div"); cnt.className = "count";
+  const chipsWrap = document.createElement("div"); chipsWrap.className = "chips";
+  let picked = "";
+  PRESET_REASONS.forEach(r => {
+    const b = document.createElement("button"); b.className = "btn"; b.textContent = r;
+    b.onclick = () => {
+      const on = !b.classList.contains("active");
+      chipsWrap.querySelectorAll(".btn").forEach(x => x.classList.remove("active"));
+      picked = on ? r : "";
+      if(on) b.classList.add("active");
+    };
+    chipsWrap.appendChild(b);
+  });
+  const row = document.createElement("div"); row.className = "row";
+  const inp = document.createElement("input");
+  inp.placeholder = "或输入自定义原因…"; inp.maxLength = 60;
+  const hint = document.createElement("div"); hint.className = "hint";
+  hint.textContent = "提示：纯名字可能重名（同名玩家会一起匹配），要精确锁定请用「名字#TAG」或 puuid；"
+                   + "行首序号（如 1.）会自动忽略。";
+  const close = () => ov.remove();
+  const update = () => { cnt.innerHTML = "识别到 <b>" + bulkCount(ta.value) + "</b> 个 ID"; };
+  ta.addEventListener("input", update); update();
+
+  const onFiles = async (files) => {
+    const list = Array.from(files || []).filter(f => /\.txt$/i.test(f.name) || f.type === "text/plain");
+    if(!list.length){ toast("请选择 .txt 文本文件", "warn"); return; }
+    let total = 0;
+    const names = [];
+    for(const f of list){
+      try {
+        const txt = await readTextFile(f);
+        total += bulkCount(txt);
+        names.push(f.name);
+        ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "")
+                 + txt.trim() + "\n";
+      } catch(e){ toast("读取失败: " + f.name, "warn"); }
+    }
+    update();
+    toast("已读取 " + names.length + " 个文件（约 " + total + " 条）：" + names.join("、"), "ok");
+  };
+  fileInput.addEventListener("change", () => { onFiles(fileInput.files); fileInput.value = ""; });
+  ta.addEventListener("dragover", e => { e.preventDefault(); ta.classList.add("dragging"); });
+  ta.addEventListener("dragleave", () => ta.classList.remove("dragging"));
+  ta.addEventListener("drop", e => {
+    e.preventDefault(); ta.classList.remove("dragging");
+    onFiles(e.dataTransfer && e.dataTransfer.files);
+  });
+
+  const ok = document.createElement("button"); ok.className = "btn"; ok.textContent = "加入黑名单";
+  const cancel = document.createElement("button"); cancel.className = "btn ghost"; cancel.textContent = "取消";
+  const submit = () => {
+    const text = ta.value.trim();
+    if(!text){ toast("请先粘贴 ID 或选择 TXT 文件", "warn"); return; }
+    const notes = inp.value.trim() || picked || "";
+    ok.disabled = true; ok.textContent = "提交中…";
+    api.send("/api/blacklist/bulk", {body:{text, notes}})
+      .then(res => {
+        const c = res.counts || {};
+        toast("批量拉黑完成：新增 " + (c.added||0) + " · 更新 " + (c.updated||0)
+              + (c.failed ? " · 失败 " + c.failed : ""), "ok");
+        if(res.failed && res.failed.length) console.warn("未成功的条目:", res.failed);
+        close();
+        refreshBlacklist(); fetchHistory(); refetchEog();
+      })
+      .catch(() => { ok.disabled = false; ok.textContent = "加入黑名单"; });
+  };
+  ok.onclick = submit;
+  cancel.onclick = close;
+  inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); submit(); } });
+  ov.onclick = e => { if(e.target === ov) close(); };
+  document.addEventListener("keydown", function onEsc(e){
+    if(e.key === "Escape"){ close(); document.removeEventListener("keydown", onEsc); }
+  });
+
+  row.append(inp, ok, cancel);
+  card.append(h3, sub, ta, fileRow, fileInput, cnt, chipsWrap, row, hint);
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  ta.focus();
+}
+
+/* ---------------- 设置(数据目录) ---------------- */
+let SETTINGS_INFO = null;
+
+// 底部说明行显示当前存储目录(自定义目录时加个标记)
+function refreshSettingsFooter(){
+  return api.get("/api/settings").then(info => {
+    SETTINGS_INFO = info;
+    const line = $("#bl-path-line");
+    if(line){
+      line.innerHTML = "数据存本机 <code style='color:#bcd0ea'>" + info.storage_dir + "</code>"
+        + (info.is_custom ? " <span class='badge green'>自定义目录</span>" : "")
+        + " · 双击条目可改备注 · 顶栏「⚙ 设置」可更换目录";
+    }
+  }).catch(()=>{});
+}
+
+function settingsModal(){
+  const ov = document.createElement("div"); ov.className = "overlay";
+  const card = document.createElement("div"); card.className = "rmodal wide";
+  const h3 = document.createElement("h3"); h3.textContent = "⚙ 设置";
+  const sub = document.createElement("div"); sub.className = "sub";
+  sub.textContent = "数据全部存在本机；可更换存储目录，设置会被记住";
+  const box = document.createElement("div");
+  const foot = document.createElement("div"); foot.className = "btnrow";
+  const closeBtn = document.createElement("button"); closeBtn.className = "btn ghost"; closeBtn.textContent = "关闭";
+  foot.appendChild(closeBtn);
+  card.append(h3, sub, box, foot);
+  ov.appendChild(card); document.body.appendChild(ov);
+
+  const close = () => ov.remove();
+  closeBtn.onclick = close;
+  ov.onclick = e => { if(e.target === ov) close(); };
+  document.addEventListener("keydown", function onEsc(e){
+    if(e.key === "Escape"){ close(); document.removeEventListener("keydown", onEsc); }
+  });
+
+  // 切换/恢复成功后的统一收尾: 提示 + 重画 + 刷新列表
+  function onSwitched(info, msg){
+    if(!info) return;
+    let m = msg + "：" + info.storage_dir;
+    if(info.copied && info.copied.length) m += "（已复制 " + info.copied.join("、") + "）";
+    if(info.kept_existing && info.kept_existing.length)
+      m += "（新目录已有 " + info.kept_existing.join("、") + "，未覆盖，沿用新目录文件）";
+    if(info.saved === false) m += " ⚠ 设置未能写入磁盘，重启后可能失效";
+    toast(m, info.saved === false ? "warn" : "ok");
+    render(info);
+    refreshBlacklist(); fetchHistory(); refreshSettingsFooter();
+  }
+
+  function render(info){
+    SETTINGS_INFO = info;
+    box.innerHTML = "";
+    const dataRow = (label, val, which) => {
+      const r = document.createElement("div"); r.className = "kv";
+      const k = document.createElement("span"); k.className = "k"; k.textContent = label;
+      const v = document.createElement("span"); v.className = "v"; v.textContent = val; v.title = val;
+      const b = document.createElement("button"); b.className = "btn mini ghost"; b.textContent = "打开";
+      b.onclick = () => api.send("/api/settings/open", {body:{which}}).catch(()=>{});
+      r.append(k, v, b);
+      return r;
+    };
+
+    // ---- 当前存储位置 ----
+    const sec = document.createElement("div"); sec.className = "sec";
+    const h4 = document.createElement("h4"); h4.textContent = "当前存储位置";
+    sec.appendChild(h4);
+    sec.append(
+      dataRow("数据目录", info.storage_dir, "data"),
+      dataRow("数据文件", info.data_file, "data"),
+      dataRow("历史文件", info.history_file, "history"),
+      dataRow("日志文件", info.log_file, "logs"),
+    );
+    const meta = document.createElement("div"); meta.className = "count";
+    meta.innerHTML = "黑名单 <b>" + info.count + "</b> 条 · 历史 <b>" + info.history_count
+      + "</b> 局 · <span class='pill" + (info.is_custom ? " on" : "") + "'>"
+      + (info.is_custom ? "自定义目录" : "默认目录") + "</span>"
+      + (info.writable ? "" : " · <span class='badge red'>当前目录不可写</span>");
+    sec.appendChild(meta);
+    box.appendChild(sec);
+
+    // ---- 更换目录 ----
+    const sec2 = document.createElement("div"); sec2.className = "sec";
+    const h42 = document.createElement("h4"); h42.textContent = "更换存储目录";
+    sec2.appendChild(h42);
+    const row = document.createElement("div"); row.className = "row";
+    const inp = document.createElement("input");
+    inp.placeholder = "如 D:\\LOL黑名单，或点「浏览…」选择";
+    inp.value = info.storage_dir || "";
+    const browse = document.createElement("button"); browse.className = "btn ghost"; browse.textContent = "浏览…";
+    browse.onclick = () => {
+      browse.disabled = true; browse.textContent = "选择中…";
+      api.send("/api/settings/pick-dir", {body:{}})
+        .then(r => {
+          if(r && r.ok && r.path) inp.value = r.path;
+          else if(r && r.error) toast("未能选择目录：" + r.error, "warn");
+        })
+        .catch(()=>{})
+        .then(() => { browse.disabled = false; browse.textContent = "浏览…"; });
+    };
+    row.append(inp, browse);
+    sec2.appendChild(row);
+
+    const chk = document.createElement("label"); chk.className = "chk";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true;
+    const span = document.createElement("span");
+    span.textContent = "把现有黑名单与历史复制到新目录（原目录文件保留、不删除；新目录已有同名文件则不覆盖）";
+    chk.append(cb, span);
+    sec2.appendChild(chk);
+
+    const row2 = document.createElement("div"); row2.className = "btnrow";
+    const apply = document.createElement("button"); apply.className = "btn"; apply.textContent = "应用";
+    const reset = document.createElement("button"); reset.className = "btn ghost"; reset.textContent = "恢复默认";
+    reset.onclick = () => {
+      if(!confirm("恢复默认目录？\n当前数据会复制回默认目录，原目录文件保留。")) return;
+      reset.disabled = apply.disabled = true;
+      api.send("/api/settings/storage/reset", {body:{}})
+        .then(info2 => onSwitched(info2, "已恢复默认目录"))
+        .catch(()=>{})
+        .then(() => { reset.disabled = apply.disabled = false; });
+    };
+    apply.onclick = () => {
+      const dir = inp.value.trim();
+      if(!dir){ toast("请先填写目录", "warn"); return; }
+      apply.disabled = reset.disabled = true; apply.textContent = "应用中…";
+      api.send("/api/settings/storage", {body:{dir, migrate: cb.checked}})
+        .then(info2 => onSwitched(info2, "已切换存储目录"))
+        .catch(()=>{})
+        .then(() => { apply.disabled = reset.disabled = false; apply.textContent = "应用"; });
+    };
+    row2.append(reset, apply);
+    sec2.appendChild(row2);
+    box.appendChild(sec2);
+
+    const hint = document.createElement("div"); hint.className = "hint";
+    hint.textContent = "提示：可以指向移动硬盘；若该盘离线，程序会自动回退到默认目录并在页面提示，不会丢数据。";
+    box.appendChild(hint);
+  }
+
+  api.get("/api/settings").then(render).catch(()=>{});
+}
+
+/* ---------------- 黑名单 ---------------- */
+function editNote(r){
+  const note = prompt("编辑备注:", r.notes || "");
+  if(note === null) return;
+  api.send("/api/blacklist/" + r.id, {method:"PATCH", body:{notes:note}}).then(refreshBlacklist);
+}
+function blActions(r, tr){
+  const td = document.createElement("td"); td.style.textAlign = "right";
+  const bEdit = document.createElement("button"); bEdit.className = "btn mini ghost"; bEdit.textContent = "改备注";
+  bEdit.onclick = () => editNote(r);
+  const bDel = document.createElement("button"); bDel.className = "btn mini danger"; bDel.textContent = "删除";
+  bDel.onclick = () => {
+    if(!confirm("从黑名单移除「" + (r.display_name||"?") + "」？")) return;
+    api.send("/api/blacklist/" + r.id, {method:"DELETE", body:{}})
+      .then(() => { tr.remove(); refreshCount(); toast("已移除: " + (r.display_name||""), "ok"); });
+  };
+  td.append(bEdit, bDel);
+  return td;
+}
+function refreshBlacklist(){
+  const raw = $("#bl-search").value.trim();
+  const q = encodeURIComponent(raw);
+  return api.get("/api/blacklist" + (q ? "?q=" + q : "")).then(list => {
+    const body = $("#bl-body");
+    body.innerHTML = "";
+    if(!list.length){
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5; td.className = "empty";
+      td.textContent = raw ? "没有匹配「" + raw + "」的条目"
+                           : "还没有黑名单。打完一局在「本局结算」里点『拉黑』，就会出现在这里。";
+      tr.appendChild(td); body.appendChild(tr);
+      refreshCount(0);
+      return;
+    }
+    if(sortBy === "hits") list.sort((a,b) => (b.hit_count||0) - (a.hit_count||0) || b.id - a.id);
+    list.forEach(r => {
+      const tr = document.createElement("tr");
+      const t1 = document.createElement("td"); t1.textContent = r.display_name || "?";
+      const t2 = document.createElement("td"); t2.textContent = r.notes || "";
+      if(!r.notes) t2.className = "muted";
+      const t3 = document.createElement("td");
+      if(r.hit_count > 0){
+        const b = document.createElement("span");
+        b.className = "badge count"; b.textContent = "×" + r.hit_count;
+        t3.appendChild(b);
+      }else{ t3.textContent = "—"; t3.className = "muted"; }
+      const t4 = document.createElement("td");
+      t4.textContent = relTime(r.last_seen_at || r.created_at);
+      if(!r.last_seen_at) t4.className = "muted";
+      t4.title = (r.last_seen_at || r.created_at || "");
+      tr.append(t1, t2, t3, t4, blActions(r, tr));
+      body.appendChild(tr);
+      tr.ondblclick = () => editNote(r);
+    });
+    refreshCount(list.length);
+  }).catch(()=>{});
+}
+function refreshCount(n){
+  $("#bl-count").textContent = n === undefined ? $("#bl-body").children.length : n;
+}
+
+/* ---------------- 演示条 / 事件流 ---------------- */
+function setupDemo(){
+  api.get("/api/state").then(s => {
+    if(!s.demo) return;
+    $("#demo-bar").classList.remove("hidden");
+    $("#demo-bar").querySelectorAll("button[data-phase]").forEach(b => {
+      b.onclick = () => api.send("/api/demo/phase", {body:{phase:b.dataset.phase}}).catch(()=>{});
+    });
+  }).catch(()=>{});
+}
+function handle(ev){
+  try{
+    if(ev.type === "state") renderState(ev);
+    else if(ev.type === "checking") renderChecking(ev);
+    else if(ev.type === "check") renderMates(ev);
+    else if(ev.type === "eog-status") renderEogStatus(ev);
+    else if(ev.type === "hit") renderMates({
+      me: ev.me, hits: ev.rows || [],
+      checked: (ev.rows||[]).length, total: (ev.rows||[]).length,
+      teammates: (ev.rows||[]).map(r => ({name:r.display_name, state:"hit",
+                                          hit_count:r.hit_count, notes:r.notes, position:""}))});
+    else if(ev.type === "eog") { renderEog(ev); fetchHistory(); }
+    else if(ev.type === "blacklist") refreshBlacklist();
+    else if(ev.type === "settings") { refreshSettingsFooter(); refreshBlacklist(); fetchHistory(); }
+    else if(ev.type === "toast") toast(ev.title + (ev.message ? "：" + ev.message : ""), "warn");
+  }catch(err){ /* 忽略单条渲染错误 */ }
+}
+function connectEvents(){
+  const es = new EventSource("/events");
+  es.addEventListener("msg", e => { try{ handle(JSON.parse(e.data)); }catch(_){ } });
+  es.onerror = () => { es.close(); setTimeout(connectEvents, 2500); };
+}
+
+/* ---------------- 初始化 ---------------- */
+document.querySelectorAll("[data-close]").forEach(b => {
+  b.onclick = () => document.getElementById(b.dataset.close).classList.add("hidden");
+});
+$("#bl-search").addEventListener("input", () => { clearTimeout(window.__s); window.__s = setTimeout(refreshBlacklist, 250); });
+$("#sort-time").onclick = () => { sortBy = "time"; $("#sort-time").classList.add("active"); $("#sort-hits").classList.remove("active"); refreshBlacklist(); };
+$("#sort-hits").onclick = () => { sortBy = "hits"; $("#sort-hits").classList.add("active"); $("#sort-time").classList.remove("active"); refreshBlacklist(); };
+
+// 对局历史: 入口按钮 / 搜索(防抖) / 刷新 / 清空
+$("#bl-add").onclick = addModal;
+$("#open-settings").onclick = settingsModal;
+$("#goto-history").onclick = () => {
+  const card = $("#hist-card");
+  card.scrollIntoView({behavior: "smooth", block: "center"});
+  card.classList.add("flash");
+  setTimeout(() => card.classList.remove("flash"), 2600);
+};
+$("#hist-search").addEventListener("input", () => { clearTimeout(window.__h); window.__h = setTimeout(fetchHistory, 300); });
+$("#hist-refresh").onclick = () => { fetchHistory(); toast("历史已刷新", "ok"); };
+$("#hist-backfill").onclick = () => {
+  const b = $("#hist-backfill");
+  b.disabled = true; b.textContent = "补录中…";
+  api.send("/api/history/backfill", {body:{}})
+    .then(r => {
+      toast(r.added ? ("补录了 " + r.added + " 局 · " + (r.message || ""))
+                    : ("没有需要补的对局 · " + (r.message || "")),
+            r.added ? "ok" : "warn");
+      fetchHistory();
+    })
+    .catch(()=>{})
+    .then(() => { b.disabled = false; b.textContent = "补全历史"; });
+};
+$("#hist-clear").onclick = () => {
+  if(!confirm("清空全部对局历史？(黑名单不受影响)")) return;
+  api.send("/api/history/clear", {body:{}}).then(r => {
+    toast("已清空 " + (r.removed || 0) + " 局历史", "ok");
+    fetchHistory();
+  });
+};
+
+setupDemo();
+fetchState();
+refetchEog();
+refreshBlacklist();
+fetchHistory();
+refreshSettingsFooter();
+connectEvents();
+setInterval(fetchState, 8000);
+setInterval(refreshBlacklist, 10000);
+setInterval(fetchHistory, 12000);   // 启动时自动补录的历史要能自己出现
+setInterval(refetchEog, 5000);   // SSE 断流时的兜底: 结算名单与获取状态都能拿到
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+-r cloud/requirements.txt
+-r collector/requirements.txt
+httpx2==2.18.2

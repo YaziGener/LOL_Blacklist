@@ -1,0 +1,29 @@
+name: lol-blacklist
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LOL_PORT:-8876}:8876"
+    environment:
+      LOL_ORIGIN: "${LOL_ORIGIN:?Set the exact HTTPS origin in .env}"
+    volumes:
+      - assistant-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request as u,urllib.parse as p; u.urlopen(u.Request('http://127.0.0.1:8876/health',headers={'Host':p.urlsplit(os.environ['LOL_ORIGIN']).netloc}),timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  assistant-data:

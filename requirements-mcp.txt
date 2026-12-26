@@ -1,0 +1,21 @@
+# MCP 相关依赖 —— 只有"把本项目接入 DeepSeek Harness / 其他 MCP 客户端"时才需要装
+#
+# 安装:
+#   .venv\Scripts\pip install -r requirements-mcp.txt
+#
+# 为什么单独一个文件:
+#   主程序(选人检测/结算拉黑/Web 控制台)完全不需要它;
+#   而 mcp 会连带装 18 个包(httpx2 / cryptography / pywin32 / opentelemetry / jsonschema ...),
+#   不想让只想跑黑名单的人被迫装这一堆。
+#
+# ⚠️ 版本陷阱(2026-09-17 实测):
+#   mcp 2.x 的 API 与 1.x **不兼容** —— 1.x 的 `FastMCP` 已改名为 `MCPServer`:
+#       from mcp.server.mcpserver import MCPServer      # 2.x 正确写法
+#       from mcp.server.fastmcp import FastMCP          # 2.x 会直接抛 ModuleNotFoundError
+#   网上绝大多数 MCP 教程还是 1.x 的, 照抄会踩坑。
+#
+#   顺带一个好消息: SDK 的 stdio server 会自动把 fd 1 让给协议、把 sys.stdout 改指向 stderr,
+#   所以项目里 blacklist.py / history.py 那些 print() 警告**不会污染 MCP 协议**。
+#
+# 状态: SDK 已装, 但 lol_blacklist/mcp_server.py 尚未编写(Stage 1 待做)。
+mcp>=2.2,<3

@@ -1,0 +1,33 @@
+# 本地工作记忆 / 环境笔记 —— 内含个人环境信息(召唤师名、本机路径), 绝不能公开
+.workbuddy/
+/HANDOFF.md
+.DS_Store
+
+.venv/
+data/
+__pycache__/
+*.pyc
+*.pyo
+
+# 打包产物(体积大, 不入库; 用 tools/build_exe.py 重新生成)
+dist/
+build/
+*.spec
+
+# 发 Release 用的压缩包(上传到 GitHub Releases 即可, 不入库)
+release/
+
+# 运行期产物
+logs/
+
+# 网页版运行数据、密钥和开发依赖
+.env
+.env.local
+.cloud/
+.local/
+node_modules/
+*.sqlite3*
+backups/
+*.tsbuildinfo
+
+.ruff_cache/

@@ -1,0 +1,15 @@
+【日常】一键启动
+  双击 桌面「LOL黑名单助手.bat」或 项目里的「启动.bat」
+  —— 静默运行(无黑窗)、自动打开浏览器控制台、托盘常驻
+  已开时再双击 = 只打开控制台(不会起第二个实例)
+
+【排查】带控制台启动
+  双击「调试.bat」 —— 保留控制台, 能看到报错与日志
+
+【命令行】(开发/调试用)
+  .venv\Scripts\python main.py             真机模式(先登录 LOL 客户端)
+  .venv\Scripts\python main.py --demo      演示模式(内置模拟客户端)
+  .venv\Scripts\python main.py --selftest  无界面自测
+  .venv\Scripts\python main.py --diag      卡住时导出日志与接口状态
+
+【换存储目录】打开控制台 → 顶栏「⚙ 设置」
